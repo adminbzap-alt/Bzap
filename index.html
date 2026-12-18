@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bzap — Prototipo Interactivo MVP</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cormorant Garamond & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            ivory: '#FAF9F6',
+            stonewarm: '#E8E4DC',
+            charcoal: '#1A1D20',
+            slatewarm: '#636B73',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --hotel-primary: #1E4D40;
+      --hotel-secondary: #B5935A;
+    }
+
+    body {
+      background-color: #FAF9F6;
+      color: #1A1D20;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hotel-bg-primary { background-color: var(--hotel-primary); }
+    .hotel-text-primary { color: var(--hotel-primary); }
+    .hotel-border-primary { border-color: var(--hotel-primary); }
+    .hotel-bg-secondary { background-color: var(--hotel-secondary); }
+    .hotel-text-secondary { color: var(--hotel-secondary); }
+    .hotel-border-secondary { border-color: var(--hotel-secondary); }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D6D0C4; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #B8B0A0; }
+
+    /* Smooth slide-over animation */
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0.6; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .animate-slide-in { animation: slideInRight 0.22s ease-out forwards; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+
+    /* Print styling for QR Tent Card */
+    @media print {
+      body * { visibility: hidden; }
+      #qr-print-area, #qr-print-area * { visibility: visible; }
+      #qr-print-area { position: fixed; inset: 0; margin: auto; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP PROTOTYPE SWITCHER BAR                                            -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-[#14181B] text-white border-b border-white/10 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Left: Bzap Logo -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-7 h-7 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center font-serif font-bold text-base tracking-tight text-[#D8C094]">
+          B
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-semibold tracking-tight text-sm sm:text-base">Bzap</span>
+          <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/10 text-slate-300 border border-white/10">
+            Prototipo Interactivo MVP
+          </span>
+        </div>
+      </div>
+
+      <!-- Center: Primary Mode Switcher -->
+      <div class="flex items-center bg-white/10 p-1 rounded-xl border border-white/10">
+        <button id="btn-mode-guest" onclick="switchMode('guest')"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Vista Huésped (QR)</span>
+          <span class="sm:hidden">Huésped</span>
+        </button>
+        <button id="btn-mode-panel" onclick="switchMode('panel')"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Panel Interno del Hotel</span>
+          <span class="sm:hidden">Panel</span>
+          <span id="top-pending-badge" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+        </button>
+      </div>
+
+      <!-- Right: Simulated Staff Role Selector (Visible in Panel Mode) -->
+      <div id="role-selector-wrap" class="flex items-center gap-2 shrink-0">
+        <span class="hidden lg:inline text-xs text-slate-400">Rol activo:</span>
+        <select id="staff-role-select" onchange="changeActiveRole(this.value)"
+          class="bg-white/10 hover:bg-white/15 text-white text-xs rounded-lg px-2.5 py-1.5 border border-white/15 focus:outline-none focus:ring-1 focus:ring-[#B5935A] cursor-pointer">
+          <option value="Administrador (Dirección)" class="text-slate-900">Administrador</option>
+          <option value="Recepción (Turno actual)" class="text-slate-900" selected>Recepción</option>
+          <option value="Mantenimiento (Luis)" class="text-slate-900">Mantenimiento</option>
+          <option value="Limpieza (Ana)" class="text-slate-900">Limpieza</option>
+          <option value="Supervisor (Marta)" class="text-slate-900">Supervisor</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION CONTAINER                                            -->
+  <!-- ===================================================================== -->
+  <main id="app-root" class="flex-1 flex flex-col"></main>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS & SLIDE-OVERS ROOT                                             -->
+  <!-- ===================================================================== -->
+  <div id="modal-root"></div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST CONTAINER                                                       -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, DICTIONARIES & SEED DATA
+    // =========================================================================
+    const STORAGE_KEY = 'bzap_mvp_state_v1';
+
+    const CATEGORIES = [
+      { id: 'Mantenimiento', es: 'Mantenimiento', en: 'Maintenance', icon: 'wrench' },
+      { id: 'Limpieza', es: 'Limpieza', en: 'Housekeeping', icon: 'sparkles' },
+      { id: 'Aire acondicionado y climatización', es: 'Aire acondicionado', en: 'Air Conditioning', icon: 'wind' },
+      { id: 'Agua y electricidad', es: 'Agua y electricidad', en: 'Water & Electricity', icon: 'droplets' },
+      { id: 'Equipamiento de habitación', es: 'Equipamiento', en: 'Room Equipment', icon: 'tv' },
+      { id: 'Solicitudes de servicio', es: 'Solicitud de servicio', en: 'Service Request', icon: 'concierge-bell' },
+      { id: 'Otros', es: 'Otros', en: 'Other', icon: 'more-horizontal' },
+    ];
+
+    const PRIORITIES = ['Urgente', 'Alta', 'Media', 'Normal'];
+    const STATUSES = ['Pendiente', 'En atención', 'Resuelta', 'Cancelada'];
+    const ASSIGNEES = [
+      'Sin asignar',
+      'Recepción (Turno actual)',
+      'Mantenimiento (Luis)',
+      'Limpieza (Ana)',
+      'Supervisor (Marta)'
+    ];
+
+    const GUEST_I18N = {
+      es: {
+        roomLabel: 'Habitación',
+        subtitle: 'Atención directa al huésped',
+        nameLabel: 'Nombre completo',
+        namePlaceholder: 'Ej. Carlos Mendoza',
+        contactLabel: 'Contacto (WhatsApp, teléfono o correo)',
+        contactPlaceholder: 'Ej. +51 984 221 104',
+        categoryLabel: 'Tipo de incidencia',
+        priorityLabel: 'Nivel de urgencia',
+        priorities: {
+          Normal: { label: 'Normal', hint: 'Solicitud habitual' },
+          Media: { label: 'Media', hint: 'Equipamiento o TV' },
+          Alta: { label: 'Alta', hint: 'Afecta comodidad' },
+          Urgente: { label: 'Urgente', hint: 'Fuga o riesgo' }
+        },
+        urgentWarningTitle: '¿Existe un riesgo inmediato?',
+        urgentWarningBody: 'Para emergencias críticas (fugas fuertes de agua o riesgo eléctrico), envíe este reporte y comuníquese también con Recepción al',
+        descLabel: 'Descripción del problema',
+        descPlaceholder: 'Cuéntenos brevemente qué ocurre para poder ayudarle lo antes posible...',
+        submitBtn: 'Enviar reporte a Recepción',
+        requiredError: 'Por favor complete su nombre, contacto, categoría y descripción.',
+        confirmTitle: 'Reporte recibido',
+        confirmSubtitle: 'Nuestro equipo ya ha sido notificado y dará seguimiento a su solicitud.',
+        ticketCode: 'Código de seguimiento',
+        summaryRoom: 'Habitación',
+        summaryCategory: 'Categoría',
+        summaryPriority: 'Prioridad',
+        reportAnother: 'Reportar otra incidencia',
+        viewInPanel: 'Ver esta incidencia en el Panel del Hotel',
+        inactiveTitle: 'Código QR inactivo',
+        inactiveBody: 'Este código QR ha sido desactivado temporalmente por el hotel. Por favor comuníquese con Recepción.',
+        poweredBy: 'Gestionado con Bzap'
+      },
+      en: {
+        roomLabel: 'Room',
+        subtitle: 'Direct Guest Assistance',
+        nameLabel: 'Full name',
+        namePlaceholder: 'e.g. Sarah Mitchell',
+        contactLabel: 'Contact (WhatsApp, phone, or email)',
+        contactPlaceholder: 'e.g. sarah.m@mail.com',
+        categoryLabel: 'Issue category',
+        priorityLabel: 'Urgency level',
+        priorities: {
+          Normal: { label: 'Normal', hint: 'Standard request' },
+          Media: { label: 'Medium', hint: 'TV or equipment' },
+          Alta: { label: 'High', hint: 'Impacts comfort' },
+          Urgente: { label: 'Urgent', hint: 'Leak or hazard' }
+        },
+        urgentWarningTitle: 'Is there an immediate safety risk?',
+        urgentWarningBody: 'For critical emergencies (major water leak or electrical hazard), please submit this report and also call Reception at',
+        descLabel: 'Description of the issue',
+        descPlaceholder: 'Briefly describe what happened so our team can assist you promptly...',
+        submitBtn: 'Send Report to Reception',
+        requiredError: 'Please complete your name, contact, category, and description.',
+        confirmTitle: 'Report Received',
+        confirmSubtitle: 'Our team has been notified and will follow up on your request promptly.',
+        ticketCode: 'Tracking Code',
+        summaryRoom: 'Room',
+        summaryCategory: 'Category',
+        summaryPriority: 'Priority',
+        reportAnother: 'Report another issue',
+        viewInPanel: 'View this incident in Hotel Panel',
+        inactiveTitle: 'Inactive QR Code',
+        inactiveBody: 'This QR code has been temporarily deactivated by the hotel. Please contact Reception directly.',
+        poweredBy: 'Powered by Bzap'
+      }
+    };
+
+    function generateToken(len = 10) {
+      const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function formatTime(isoStr) {
+      const d = new Date(isoStr);
+      return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function formatDateTime(isoStr) {
+      const d = new Date(isoStr);
+      return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) + ' · ' + formatTime(isoStr);
+    }
+
+    function minutesAgoIso(mins) {
+      return new Date(Date.now() - mins * 60000).toISOString();
+    }
+
+    function getDefaultState() {
+      return {
+        hotel: {
+          name: 'Hotel del Centro',
+          primaryColor: '#1E4D40',
+          secondaryColor: '#B5935A',
+          phoneExt: 'Anexo 0 / +51 54 221 900',
+          notificationEmail: 'recepcion@hoteldelcentro.com',
+          welcomeEs: '¿Cómo podemos hacer su estadía más placentera? Reporte cualquier inconveniente directamente a nuestro equipo.',
+          welcomeEn: 'How can we make your stay more comfortable? Report any issue directly to our hospitality team.'
+        },
+        simulateEmailFail: false,
+        nextIncidentNumber: 5,
+        rooms: [
+          { id: 'r105', number: '105', floor: 'Piso 1', qrEs: { token: 'k9Lm42pQr8', active: true }, qrEn: { token: 'x7Vw31nBm2', active: true } },
+          { id: 'r204', number: '204', floor: 'Piso 2', qrEs: { token: 'a8Kp92xLm4', active: true }, qrEn: { token: 'm4Tr78zWq9', active: true } },
+          { id: 'r205', number: '205', floor: 'Piso 2', qrEs: { token: 'p3Dn65cHj1', active: true }, qrEn: { token: 'v6Yt19sKf5', active: true } },
+          { id: 'r301', number: '301', floor: 'Piso 3', qrEs: { token: 'q2Zx84wBn7', active: true }, qrEn: { token: 'n5Mk47rLp3', active: true } },
+          { id: 'r302', number: '302', floor: 'Piso 3', qrEs: { token: 't8Fg21hCv6', active: true }, qrEn: { token: 'b9Jd53ySx4', active: true } },
+        ],
+        incidents: [
+          {
+            id: 'BZ-0004',
+            room: '205',
+            category: 'Aire acondicionado y climatización',
+            description: 'El aire acondicionado gotea agua sobre el escritorio y hace ruido fuerte.',
+            guestName: 'Elena Torres',
+            guestContact: '+51 955 103 882',
+            origin: 'QR Español',
+            language: 'Español',
+            priority: 'Urgente',
+            status: 'Pendiente',
+            assignee: 'Sin asignar',
+            createdAt: minutesAgoIso(18),
+            history: [
+              { at: minutesAgoIso(18), actor: 'Huésped (QR Español)', action: 'Incidencia creada mediante código QR de habitación 205.' },
+              { at: minutesAgoIso(18), actor: 'Sistema Bzap', action: 'Correo de notificación [URGENTE] enviado a recepcion@hoteldelcentro.com.' }
+            ]
+          },
+          {
+            id: 'BZ-0001',
+            room: '204',
+            category: 'Agua y electricidad',
+            description: 'El agua de la ducha sale fría y no alcanza temperatura caliente.',
+            guestName: 'Carlos Mendoza',
+            guestContact: '+51 984 221 104',
+            origin: 'QR Español',
+            language: 'Español',
+            priority: 'Alta',
+            status: 'Pendiente',
+            assignee: 'Sin asignar',
+            createdAt: minutesAgoIso(65),
+            history: [
+              { at: minutesAgoIso(65), actor: 'Huésped (QR Español)', action: 'Incidencia creada mediante código QR de habitación 204.' },
+              { at: minutesAgoIso(65), actor: 'Sistema Bzap', action: 'Correo de notificación enviado a recepcion@hoteldelcentro.com.' }
+            ]
+          },
+          {
+            id: 'BZ-0002',
+            room: '105',
+            category: 'Limpieza',
+            description: 'We need extra towels and room refresh before 6 PM.',
+            guestName: 'Sarah Mitchell',
+            guestContact: 'sarah.m@mail.com',
+            origin: 'QR Inglés',
+            language: 'Inglés',
+            priority: 'Media',
+            status: 'En atención',
+            assignee: 'Limpieza (Ana)',
+            createdAt: minutesAgoIso(140),
+            history: [
+              { at: minutesAgoIso(140), actor: 'Huésped (QR Inglés)', action: 'Incidencia creada mediante código QR en inglés de habitación 105.' },
+              { at: minutesAgoIso(140), actor: 'Sistema Bzap', action: 'Correo de notificación enviado a recepcion@hoteldelcentro.com.' },
+              { at: minutesAgoIso(125), actor: 'Recepción (Turno actual)', action: 'Asignada a Limpieza (Ana) y estado cambiado a En atención.' }
+            ]
+          },
+          {
+            id: 'BZ-0003',
+            room: '301',
+            category: 'Equipamiento de habitación',
+            description: 'Grifo del lavabo gotea constantemente.',
+            guestName: 'Jorge Paredes',
+            guestContact: 'Ext. 301',
+            origin: 'Llamada telefónica',
+            language: 'Español',
+            priority: 'Normal',
+            status: 'Resuelta',
+            assignee: 'Mantenimiento (Luis)',
+            createdAt: minutesAgoIso(310),
+            history: [
+              { at: minutesAgoIso(310), actor: 'Recepción (Turno actual)', action: 'Incidencia registrada manualmente (origen: Llamada telefónica).' },
+              { at: minutesAgoIso(300), actor: 'Recepción (Turno actual)', action: 'Asignada a Mantenimiento (Luis).' },
+              { at: minutesAgoIso(270), actor: 'Mantenimiento (Luis)', action: 'Estado cambiado a En atención. Revisando empaquetadura del lavabo.' },
+              { at: minutesAgoIso(245), actor: 'Mantenimiento (Luis)', action: 'Estado cambiado a Resuelta. Empaquetadura reemplazada, sin fugas.' }
+            ]
+          }
+        ],
+        emailLogs: [
+          {
+            id: 'EM-104',
+            incidentId: 'BZ-0004',
+            to: 'recepcion@hoteldelcentro.com',
+            subject: '[URGENTE] Nueva incidencia - Habitación 205',
+            status: 'Enviado',
+            sentAt: minutesAgoIso(18),
+            room: '205',
+            category: 'Aire acondicionado y climatización',
+            priority: 'Urgente',
+            guestName: 'Elena Torres',
+            description: 'El aire acondicionado gotea agua sobre el escritorio y hace ruido fuerte.'
+          },
+          {
+            id: 'EM-101',
+            incidentId: 'BZ-0001',
+            to: 'recepcion@hoteldelcentro.com',
+            subject: '[ALTA] Nueva incidencia - Habitación 204',
+            status: 'Enviado',
+            sentAt: minutesAgoIso(65),
+            room: '204',
+            category: 'Agua y electricidad',
+            priority: 'Alta',
+            guestName: 'Carlos Mendoza',
+            description: 'El agua de la ducha sale fría y no alcanza temperatura caliente.'
+          },
+          {
+            id: 'EM-102',
+            incidentId: 'BZ-0002',
+            to: 'recepcion@hoteldelcentro.com',
+            subject: '[MEDIA] Nueva incidencia - Habitación 105',
+            status: 'Enviado',
+            sentAt: minutesAgoIso(140),
+            room: '105',
+            category: 'Limpieza',
+            priority: 'Media',
+            guestName: 'Sarah Mitchell',
+            description: 'We need extra towels and room refresh before 6 PM.'
+          },
+          {
+            id: 'EM-103',
+            incidentId: 'BZ-0003',
+            to: 'recepcion@hoteldelcentro.com',
+            subject: '[NORMAL] Nueva incidencia - Habitación 301',
+            status: 'Enviado',
+            sentAt: minutesAgoIso(310),
+            room: '301',
+            category: 'Equipamiento de habitación',
+            priority: 'Normal',
+            guestName: 'Jorge Paredes',
+            description: 'Grifo del lavabo gotea constantemente.'
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT & PERSISTENCE
+    // =========================================================================
+    let state = loadState();
+
+    // Ephemeral UI State
+    let ui = {
+      mode: 'panel', // 'guest' | 'panel'
+      panelTab: 'incidents', // 'incidents' | 'rooms' | 'emails' | 'settings'
+      activeRole: 'Recepción (Turno actual)',
+      // Guest simulator state
+      selectedRoomNumber: '204',
+      selectedQrLang: 'es', // 'es' | 'en'
+      guestForm: {
+        name: '',
+        contact: '',
+        category: '',
+        priority: 'Normal',
+        description: '',
+        error: ''
+      },
+      guestSubmittedIncident: null,
+      // Panel filters
+      searchQuery: '',
+      filterStatus: 'Todas',
+      filterPriority: 'Todas',
+      filterOrigin: 'Todos',
+      shiftHandoverOnly: false,
+      selectedIncidentId: null,
+      selectedEmailId: null,
+      mobileMenuOpen: false
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('Error leyendo localStorage, usando datos demo.', e);
+      }
+      const def = getDefaultState();
+      saveState(def);
+      return def;
+    }
+
+    function saveState(s = state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage.', e);
+      }
+    }
+
+    function applyHotelTheme() {
+      document.documentElement.style.setProperty('--hotel-primary', state.hotel.primaryColor || '#1E4D40');
+      document.documentElement.style.setProperty('--hotel-secondary', state.hotel.secondaryColor || '#B5935A');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const id = 'toast-' + Date.now();
+      const colors = {
+        success: 'bg-[#14181B] text-white border-emerald-500/40',
+        warning: 'bg-amber-950 text-amber-50 border-amber-500/50',
+        error: 'bg-red-950 text-red-50 border-red-500/50'
+      };
+      const iconName = type === 'success' ? 'check-circle-2' : type === 'warning' ? 'alert-triangle' : 'x-circle';
+      const el = document.createElement('div');
+      el.id = id;
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm animate-fade-in ${colors[type] || colors.success}`;
+      el.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons({ nodes: [el] });
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 3. DETERMINISTIC SVG QR GENERATOR (Zero external URLs, crisp vector)
+    // =========================================================================
+    function generateQrSvg(text, size = 120, fg = '#1A1D20') {
+      // Deterministic hash from token string to draw a realistic 21x21 QR matrix
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const n = 21;
+      const cell = size / n;
+      let rects = '';
+
+      const isFinder = (r, c) => {
+        const topLeft = r < 7 && c < 7;
+        const topRight = r < 7 && c >= n - 7;
+        const botLeft = r >= n - 7 && c < 7;
+        return topLeft || topRight || botLeft;
+      };
+
+      const drawFinder = (ox, oy) => {
+        rects += `<rect x="${ox * cell}" y="${oy * cell}" width="${7 * cell}" height="${7 * cell}" rx="${cell * 0.6}" fill="${fg}" />`;
+        rects += `<rect x="${(ox + 1) * cell}" y="${(oy + 1) * cell}" width="${5 * cell}" height="${5 * cell}" rx="${cell * 0.3}" fill="#FFFFFF" />`;
+        rects += `<rect x="${(ox + 2) * cell}" y="${(oy + 2) * cell}" width="${3 * cell}" height="${3 * cell}" rx="${cell * 0.2}" fill="${fg}" />`;
+      };
+
+      drawFinder(0, 0);
+      drawFinder(n - 7, 0);
+      drawFinder(0, n - 7);
+
+      let seed = Math.abs(hash);
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (isFinder(r, c)) continue;
+          // Quiet zone around finders
+          if ((r === 7 && c < 8) || (c === 7 && r < 8) || (r === 7 && c >= n - 8) || (c === n - 8 && r < 8) || (r === n - 8 && c < 8) || (c === 7 && r >= n - 8)) {
+            continue;
+          }
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          if ((seed & 1) === 1) {
+            rects += `<rect x="${c * cell}" y="${r * cell}" width="${cell + 0.15}" height="${cell + 0.15}" fill="${fg}" />`;
+          }
+        }
+      }
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="block bg-white p-1.5 rounded-lg border border-stonewarm">${rects}</svg>`;
+    }
+
+    // =========================================================================
+    // 4. CORE BUSINESS LOGIC (Incidents, Emails, Rooms)
+    // =========================================================================
+    function createIncident({ room, category, description, guestName, guestContact, origin, language, priority, actor }) {
+      const num = String(state.nextIncidentNumber).padStart(4, '0');
+      state.nextIncidentNumber += 1;
+      const code = `BZ-${num}`;
+      const now = new Date().toISOString();
+
+      const emailFailed = state.simulateEmailFail;
+      const emailStatus = emailFailed ? 'Fallido' : 'Enviado';
+      const subjectPrefix = `[${priority.toUpperCase()}]`;
+      const subject = `${subjectPrefix} Nueva incidencia - Habitación ${room}`;
+
+      const history = [
+        {
+          at: now,
+          actor: actor,
+          action: origin.startsWith('QR')
+            ? `Incidencia creada mediante ${origin} en habitación ${room}.`
+            : `Incidencia registrada manualmente (origen: ${origin}).`
+        },
+        {
+          at: now,
+          actor: 'Sistema Bzap',
+          action: emailFailed
+            ? `Fallo al enviar correo de notificación a ${state.hotel.notificationEmail} (registro guardado en BD).`
+            : `Correo de notificación ${subjectPrefix} enviado a ${state.hotel.notificationEmail}.`
+        }
+      ];
+
+      const incident = {
+        id: code,
+        room,
+        category,
+        description,
+        guestName,
+        guestContact,
+        origin,
+        language,
+        priority,
+        status: 'Pendiente',
+        assignee: 'Sin asignar',
+        createdAt: now,
+        history
+      };
+
+      const emailLog = {
+        id: 'EM-' + (100 + state.emailLogs.length + 1),
+        incidentId: code,
+        to: state.hotel.notificationEmail,
+        subject,
+        status: emailStatus,
+        sentAt: now,
+        room,
+        category,
+        priority,
+        guestName,
+        description
+      };
+
+      state.incidents.unshift(incident);
+      state.emailLogs.unshift(emailLog);
+      saveState();
+      return { incident, emailLog };
+    }
+
+    function updateIncidentField(incidentId, field, newValue) {
+      const inc = state.incidents.find(i => i.id === incidentId);
+      if (!inc || inc[field] === newValue) return;
+      const oldVal = inc[field];
+      inc[field] = newValue;
+
+      const labels = {
+        status: `Estado cambiado de "${oldVal}" a "${newValue}".`,
+        priority: `Prioridad modificada de "${oldVal}" a "${newValue}".`,
+        assignee: `Responsable asignado: ${newValue}.`
+      };
+
+      inc.history.push({
+        at: new Date().toISOString(),
+        actor: ui.activeRole,
+        action: labels[field] || `Campo ${field} actualizado.`
+      });
+
+      saveState();
+      showToast(`${incidentId}: ${labels[field]}`);
+      render();
+    }
+
+    function addIncidentObservation(incidentId, note) {
+      const trimmed = note.trim();
+      if (!trimmed) return;
+      const inc = state.incidents.find(i => i.id === incidentId);
+      if (!inc) return;
+      inc.history.push({
+        at: new Date().toISOString(),
+        actor: ui.activeRole,
+        action: `Observación interna: "${trimmed}"`
+      });
+      saveState();
+      showToast(`Observación agregada a ${incidentId}`);
+      render();
+    }
+
+    function retryEmailLog(emailId) {
+      const log = state.emailLogs.find(e => e.id === emailId);
+      if (!log) return;
+      log.status = 'Enviado';
+      log.sentAt = new Date().toISOString();
+      const inc = state.incidents.find(i => i.id === log.incidentId);
+      if (inc) {
+        inc.history.push({
+          at: log.sentAt,
+          actor: ui.activeRole,
+          action: `Reintento de notificación por correo exitoso hacia ${log.to}.`
+        });
+      }
+      saveState();
+      showToast(`Correo ${log.id} reenviado correctamente.`);
+      render();
+    }
+
+    // =========================================================================
+    // 5. UI NAVIGATION & HELPERS
+    // =========================================================================
+    function switchMode(mode) {
+      ui.mode = mode;
+      ui.selectedIncidentId = null;
+      render();
+    }
+
+    function switchPanelTab(tab) {
+      ui.panelTab = tab;
+      ui.mobileMenuOpen = false;
+      ui.selectedIncidentId = null;
+      render();
+    }
+
+    function changeActiveRole(role) {
+      ui.activeRole = role;
+      showToast(`Rol activo: ${role}`);
+      render();
+    }
+
+    function simulateQrScan(roomNumber, lang) {
+      ui.selectedRoomNumber = roomNumber;
+      ui.selectedQrLang = lang;
+      ui.guestSubmittedIncident = null;
+      ui.guestForm = { name: '', contact: '', category: '', priority: 'Normal', description: '', error: '' };
+      ui.mode = 'guest';
+      render();
+      showToast(`Simulando escaneo QR: Habitación ${roomNumber} (${lang.toUpperCase()})`);
+    }
+
+    function openIncidentFromGuest(incidentId) {
+      ui.mode = 'panel';
+      ui.panelTab = 'incidents';
+      ui.selectedIncidentId = incidentId;
+      render();
+    }
+
+    function priorityBadge(priority) {
+      const styles = {
+        Urgente: 'bg-red-50 text-red-700 border-red-200',
+        Alta: 'bg-amber-50 text-amber-800 border-amber-200',
+        Media: 'bg-sky-50 text-sky-800 border-sky-200',
+        Normal: 'bg-stone-100 text-stone-700 border-stone-200'
+      };
+      const dot = priority === 'Urgente' ? '<span class="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span>' : '';
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${styles[priority] || styles.Normal}">${dot}${priority}</span>`;
+    }
+
+    function statusBadge(status) {
+      const styles = {
+        Pendiente: 'bg-amber-50/90 text-amber-800 border-amber-200',
+        'En atención': 'bg-blue-50 text-blue-700 border-blue-200',
+        Resuelta: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        Cancelada: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${styles[status] || styles.Pendiente}">${status}</span>`;
+    }
+
+    function originBadge(origin) {
+      const isQr = origin.startsWith('QR');
+      const icon = isQr ? 'qr-code' : origin.includes('Llamada') ? 'phone' : 'user-check';
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-ivory border border-stonewarm text-slatewarm">
+        <i data-lucide="${icon}" class="w-3 h-3"></i>${origin}
+      </span>`;
+    }
+
+    // =========================================================================
+    // 6. VIEW 1: VISTA HUÉSPED (QR MOBILE EXPERIENCE)
+    // =========================================================================
+    function renderGuestView() {
+      const roomObj = state.rooms.find(r => r.number === ui.selectedRoomNumber) || state.rooms[0];
+      const qrObj = ui.selectedQrLang === 'es' ? roomObj.qrEs : roomObj.qrEn;
+      const t = GUEST_I18N[ui.selectedQrLang];
+      const hotelInitials = state.hotel.name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+      // Simulator options
+      const simOptions = state.rooms.map(r => `
+        <option value="${r.number}|es" ${r.number === roomObj.number && ui.selectedQrLang === 'es' ? 'selected' : ''}>
+          Hab. ${r.number} · QR Español ${!r.qrEs.active ? '(Inactivo)' : ''}
+        </option>
+        <option value="${r.number}|en" ${r.number === roomObj.number && ui.selectedQrLang === 'en' ? 'selected' : ''}>
+          Hab. ${r.number} · QR Inglés ${!r.qrEn.active ? '(Inactive)' : ''}
+        </option>
+      `).join('');
+
+      let screenContent = '';
+
+      if (!qrObj.active) {
+        screenContent = `
+          <div class="p-8 text-center flex flex-col items-center justify-center min-h-[420px]">
+            <div class="w-14 h-14 rounded-2xl bg-stone-100 border border-stonewarm flex items-center justify-center mb-4 text-slatewarm">
+              <i data-lucide="qr-code" class="w-7 h-7"></i>
+            </div>
+            <h3 class="font-serif text-2xl font-semibold text-charcoal mb-2">${t.inactiveTitle}</h3>
+            <p class="text-sm text-slatewarm leading-relaxed max-w-xs mb-6">${t.inactiveBody}</p>
+            <div class="px-4 py-2.5 rounded-xl bg-ivory border border-stonewarm text-xs font-medium text-charcoal">
+              ${state.hotel.phoneExt}
+            </div>
+          </div>
+        `;
+      } else if (ui.guestSubmittedIncident) {
+        const inc = ui.guestSubmittedIncident;
+        screenContent = `
+          <div class="p-6 sm:p-7 text-center animate-fade-in">
+            <div class="w-14 h-14 rounded-full mx-auto mb-4 flex items-center justify-center text-white shadow-sm" style="background-color: var(--hotel-primary)">
+              <i data-lucide="check" class="w-7 h-7"></i>
+            </div>
+            <h2 class="font-serif text-3xl font-semibold text-charcoal mb-1.5">${t.confirmTitle}</h2>
+            <p class="text-sm text-slatewarm mb-6 leading-relaxed">${t.confirmSubtitle}</p>
+
+            <div class="bg-ivory border border-stonewarm rounded-2xl p-4 text-left space-y-3 mb-6">
+              <div class="flex items-center justify-between border-b border-stonewarm pb-2.5">
+                <span class="text-xs text-slatewarm uppercase tracking-wider font-semibold">${t.ticketCode}</span>
+                <span class="font-mono font-bold text-base hotel-text-primary">${inc.id}</span>
+              </div>
+              <div class="flex justify-between text-sm">
+                <span class="text-slatewarm">${t.summaryRoom}</span>
+                <span class="font-semibold text-charcoal">${inc.room}</span>
+              </div>
+              <div class="flex justify-between text-sm">
+                <span class="text-slatewarm">${t.summaryCategory}</span>
+                <span class="font-medium text-charcoal text-right">${inc.category}</span>
+              </div>
+              <div class="flex justify-between text-sm items-center">
+                <span class="text-slatewarm">${t.summaryPriority}</span>
+                ${priorityBadge(inc.priority)}
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <button onclick="openIncidentFromGuest('${inc.id}')"
+                class="w-full py-3 px-4 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 transition flex items-center justify-center gap-2"
+                style="background-color: var(--hotel-primary)">
+                <span>${t.viewInPanel}</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+              <button onclick="resetGuestForm()"
+                class="w-full py-2.5 px-4 rounded-xl text-sm font-medium text-charcoal bg-white border border-stonewarm hover:bg-ivory transition">
+                ${t.reportAnother}
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        const welcomeText = ui.selectedQrLang === 'es' ? state.hotel.welcomeEs : state.hotel.welcomeEn;
+        screenContent = `
+          <form onsubmit="handleGuestSubmit(event)" class="p-5 sm:p-6 space-y-5">
+            <p class="text-sm text-slatewarm leading-relaxed">${welcomeText}</p>
+
+            ${ui.guestForm.error ? `
+              <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                <span>${ui.guestForm.error}</span>
+              </div>
+            ` : ''}
+
+            <!-- Name & Contact -->
+            <div class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1.5">${t.nameLabel} <span class="text-red-500">*</span></label>
+                <input type="text" value="${escapeHtml(ui.guestForm.name)}" oninput="ui.guestForm.name = this.value"
+                  placeholder="${t.namePlaceholder}"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-stonewarm text-sm focus:outline-none focus:bg-white focus:border-charcoal transition" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1.5">${t.contactLabel} <span class="text-red-500">*</span></label>
+                <input type="text" value="${escapeHtml(ui.guestForm.contact)}" oninput="ui.guestForm.contact = this.value"
+                  placeholder="${t.contactPlaceholder}"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-stonewarm text-sm focus:outline-none focus:bg-white focus:border-charcoal transition" />
+              </div>
+            </div>
+
+            <!-- Category Selector -->
+            <div>
+              <label class="block text-xs font-semibold text-charcoal mb-2">${t.categoryLabel} <span class="text-red-500">*</span></label>
+              <div class="grid grid-cols-2 gap-2">
+                ${CATEGORIES.map(cat => {
+                  const selected = ui.guestForm.category === cat.id;
+                  return `
+                    <button type="button" onclick="selectGuestCategory('${cat.id}')"
+                      class="flex items-center gap-2 p-2.5 rounded-xl border text-left text-xs font-medium transition ${
+                        selected
+                          ? 'text-white shadow-sm border-transparent'
+                          : 'bg-white border-stonewarm text-charcoal hover:bg-ivory'
+                      }"
+                      style="${selected ? 'background-color: var(--hotel-primary);' : ''}">
+                      <i data-lucide="${cat.icon}" class="w-3.5 h-3.5 shrink-0 ${selected ? 'text-white' : 'hotel-text-secondary'}"></i>
+                      <span class="truncate">${ui.selectedQrLang === 'es' ? cat.es : cat.en}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Priority Selector -->
+            <div>
+              <label class="block text-xs font-semibold text-charcoal mb-2">${t.priorityLabel}</label>
+              <div class="grid grid-cols-2 gap-2">
+                ${['Normal', 'Media', 'Alta', 'Urgente'].map(p => {
+                  const active = ui.guestForm.priority === p;
+                  const pInfo = t.priorities[p];
+                  const activeStyle = p === 'Urgente'
+                    ? 'bg-red-600 text-white border-red-600'
+                    : active ? 'bg-charcoal text-white border-charcoal' : 'bg-white text-charcoal border-stonewarm hover:bg-ivory';
+                  return `
+                    <button type="button" onclick="selectGuestPriority('${p}')"
+                      class="p-2.5 rounded-xl border text-left transition ${active ? activeStyle : 'bg-white text-charcoal border-stonewarm hover:bg-ivory'}">
+                      <div class="text-xs font-semibold">${pInfo.label}</div>
+                      <div class="text-[11px] ${active ? 'text-white/80' : 'text-slatewarm'}">${pInfo.hint}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              ${ui.guestForm.priority === 'Urgente' ? `
+                <div class="mt-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex gap-2.5 animate-fade-in">
+                  <i data-lucide="phone-call" class="w-4 h-4 shrink-0 mt-0.5 text-amber-700"></i>
+                  <div>
+                    <div class="font-semibold mb-0.5">${t.urgentWarningTitle}</div>
+                    <div>${t.urgentWarningBody} <span class="font-semibold">${state.hotel.phoneExt}</span>.</div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Description -->
+            <div>
+              <label class="block text-xs font-semibold text-charcoal mb-1.5">${t.descLabel} <span class="text-red-500">*</span></label>
+              <textarea rows="3" oninput="ui.guestForm.description = this.value"
+                placeholder="${t.descPlaceholder}"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-stonewarm text-sm focus:outline-none focus:bg-white focus:border-charcoal transition resize-none">${escapeHtml(ui.guestForm.description)}</textarea>
+            </div>
+
+            <button type="submit"
+              class="w-full py-3.5 px-4 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 transition flex items-center justify-center gap-2"
+              style="background-color: var(--hotel-primary)">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>${t.submitBtn}</span>
+            </button>
+          </form>
+        `;
+      }
+
+      return `
+        <div class="flex-1 flex flex-col items-center py-5 px-3 sm:px-6">
+          <!-- QR Scan Simulator Strip -->
+          <div class="w-full max-w-md mb-4 bg-white border border-stonewarm rounded-2xl p-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-lg bg-ivory border border-stonewarm flex items-center justify-center text-charcoal shrink-0">
+                <i data-lucide="scan-line" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slatewarm">Simulador de Escaneo QR</div>
+                <div class="text-xs font-mono text-charcoal truncate">bzap.app/r/${qrObj.token}</div>
+              </div>
+            </div>
+            <select onchange="handleSimulatorChange(this.value)"
+              class="text-xs font-medium bg-ivory border border-stonewarm rounded-xl px-2.5 py-2 text-charcoal focus:outline-none cursor-pointer">
+              ${simOptions}
+            </select>
+          </div>
+
+          <!-- Smartphone Frame -->
+          <div class="w-full max-w-md bg-white rounded-[2rem] border border-stonewarm shadow-xl overflow-hidden flex flex-col">
+            <!-- Hotel Branded Header -->
+            <div class="px-6 pt-6 pb-5 text-white relative" style="background-color: var(--hotel-primary)">
+              <div class="flex items-center justify-between mb-4">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-medium border border-white/15">
+                  <i data-lucide="door-closed" class="w-3.5 h-3.5"></i>
+                  <span>${t.roomLabel} ${roomObj.number}</span>
+                </div>
+                <!-- Subtle ES | EN toggle -->
+                <div class="inline-flex items-center bg-black/20 rounded-lg p-0.5 text-[11px] font-semibold">
+                  <button type="button" onclick="setGuestLang('es')" class="px-2 py-0.5 rounded-md transition ${ui.selectedQrLang === 'es' ? 'bg-white text-charcoal' : 'text-white/75 hover:text-white'}">ES</button>
+                  <button type="button" onclick="setGuestLang('en')" class="px-2 py-0.5 rounded-md transition ${ui.selectedQrLang === 'en' ? 'bg-white text-charcoal' : 'text-white/75 hover:text-white'}">EN</button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl border border-white/25 flex items-center justify-center font-serif text-xl font-bold shrink-0"
+                  style="background-color: var(--hotel-secondary); color: #fff;">
+                  ${hotelInitials}
+                </div>
+                <div>
+                  <h1 class="font-serif text-2xl font-semibold tracking-tight leading-tight">${escapeHtml(state.hotel.name)}</h1>
+                  <p class="text-xs text-white/80">${t.subtitle}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Body -->
+            <div class="flex-1 bg-white">
+              ${screenContent}
+            </div>
+
+            <!-- Discreet Bzap Footer -->
+            <div class="px-6 py-3 bg-ivory border-t border-stonewarm flex items-center justify-between text-[11px] text-slatewarm">
+              <span>${escapeHtml(state.hotel.name)}</span>
+              <span class="flex items-center gap-1 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--hotel-secondary)"></span>
+                ${t.poweredBy}
+              </span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleSimulatorChange(val) {
+      const [roomNum, lang] = val.split('|');
+      ui.selectedRoomNumber = roomNum;
+      ui.selectedQrLang = lang;
+      ui.guestSubmittedIncident = null;
+      render();
+    }
+
+    function setGuestLang(lang) {
+      ui.selectedQrLang = lang;
+      render();
+    }
+
+    function selectGuestCategory(catId) {
+      ui.guestForm.category = catId;
+      ui.guestForm.error = '';
+      render();
+    }
+
+    function selectGuestPriority(p) {
+      ui.guestForm.priority = p;
+      render();
+    }
+
+    function resetGuestForm() {
+      ui.guestSubmittedIncident = null;
+      ui.guestForm = { name: '', contact: '', category: '', priority: 'Normal', description: '', error: '' };
+      render();
+    }
+
+    function handleGuestSubmit(e) {
+      e.preventDefault();
+      const t = GUEST_I18N[ui.selectedQrLang];
+      const f = ui.guestForm;
+      if (!f.name.trim() || !f.contact.trim() || !f.category || !f.description.trim()) {
+        ui.guestForm.error = t.requiredError;
+        render();
+        return;
+      }
+
+      const origin = ui.selectedQrLang === 'es' ? 'QR Español' : 'QR Inglés';
+      const { incident } = createIncident({
+        room: ui.selectedRoomNumber,
+        category: f.category,
+        description: f.description.trim(),
+        guestName: f.name.trim(),
+        guestContact: f.contact.trim(),
+        origin,
+        language: ui.selectedQrLang === 'es' ? 'Español' : 'Inglés',
+        priority: f.priority,
+        actor: `Huésped (${origin})`
+      });
+
+      ui.guestSubmittedIncident = incident;
+      showToast(`Incidencia ${incident.id} registrada en base de datos.`);
+      render();
+    }
+
+    // =========================================================================
+    // 7. VIEW 2: PANEL INTERNO DEL HOTEL
+    // =========================================================================
+    function renderPanelView() {
+      const hotelInitials = state.hotel.name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      const pendingCount = state.incidents.filter(i => i.status === 'Pendiente').length;
+      const failedEmails = state.emailLogs.filter(e => e.status === 'Fallido').length;
+
+      const navItems = [
+        { id: 'incidents', label: 'Incidencias', icon: 'inbox', badge: pendingCount > 0 ? pendingCount : null },
+        { id: 'rooms', label: 'Habitaciones y QR', icon: 'qr-code', badge: state.rooms.length },
+        { id: 'emails', label: 'Notificaciones', icon: 'mail', badge: failedEmails > 0 ? `${failedEmails} !` : null },
+        { id: 'settings', label: 'Configuración y Piloto', icon: 'sliders-horizontal', badge: null },
+      ];
+
+      let mainSection = '';
+      if (ui.panelTab === 'incidents') mainSection = renderIncidentsTab();
+      else if (ui.panelTab === 'rooms') mainSection = renderRoomsTab();
+      else if (ui.panelTab === 'emails') mainSection = renderEmailsTab();
+      else if (ui.panelTab === 'settings') mainSection = renderSettingsTab();
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row max-w-[1440px] w-full mx-auto">
+          <!-- Mobile Sub-Nav -->
+          <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto px-4 py-2.5 bg-white border-b border-stonewarm">
+            ${navItems.map(item => `
+              <button onclick="switchPanelTab('${item.id}')"
+                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${
+                  ui.panelTab === item.id ? 'text-white shadow-sm' : 'text-slatewarm bg-ivory border border-stonewarm'
+                }"
+                style="${ui.panelTab === item.id ? 'background-color: var(--hotel-primary)' : ''}">
+                <i data-lucide="${item.icon}" class="w-3.5 h-3.5"></i>
+                <span>${item.label}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Desktop Left Sidebar -->
+          <aside class="hidden lg:flex flex-col w-64 shrink-0 bg-white border-r border-stonewarm p-4">
+            <!-- Hotel Brand Box -->
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-ivory border border-stonewarm mb-5">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center font-serif text-lg font-bold text-white shrink-0"
+                style="background-color: var(--hotel-primary)">
+                ${hotelInitials}
+              </div>
+              <div class="min-w-0">
+                <div class="font-serif font-bold text-lg text-charcoal leading-tight truncate">${escapeHtml(state.hotel.name)}</div>
+                <div class="text-[11px] text-slatewarm truncate">Panel de Operación</div>
+              </div>
+            </div>
+
+            <nav class="space-y-1 flex-1">
+              ${navItems.map(item => {
+                const active = ui.panelTab === item.id;
+                return `
+                  <button onclick="switchPanelTab('${item.id}')"
+                    class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+                      active ? 'text-white shadow-sm' : 'text-slatewarm hover:bg-ivory hover:text-charcoal'
+                    }"
+                    style="${active ? 'background-color: var(--hotel-primary)' : ''}">
+                    <span class="flex items-center gap-2.5">
+                      <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                      <span>${item.label}</span>
+                    </span>
+                    ${item.badge !== null ? `
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        active ? 'bg-white/20 text-white' : 'bg-stone-100 text-charcoal'
+                      }">${item.badge}</span>
+                    ` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </nav>
+
+            <!-- Active Staff Footer -->
+            <div class="mt-6 pt-4 border-t border-stonewarm">
+              <div class="text-[11px] uppercase tracking-wider text-slatewarm font-semibold mb-1">Sesión simulada</div>
+              <div class="text-xs font-semibold text-charcoal flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="truncate">${ui.activeRole}</span>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main Content Area -->
+          <section class="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
+            ${mainSection}
+          </section>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 1: INCIDENCIAS
+    // -------------------------------------------------------------------------
+    function renderIncidentsTab() {
+      const urgentPending = state.incidents.filter(i => i.priority === 'Urgente' && i.status === 'Pendiente');
+      const kpis = {
+        pendientes: state.incidents.filter(i => i.status === 'Pendiente').length,
+        enAtencion: state.incidents.filter(i => i.status === 'En atención').length,
+        urgentes: state.incidents.filter(i => i.priority === 'Urgente' && (i.status === 'Pendiente' || i.status === 'En atención')).length,
+        resueltas: state.incidents.filter(i => i.status === 'Resuelta').length,
+        total: state.incidents.length
+      };
+
+      // Filtering
+      const filtered = state.incidents.filter(inc => {
+        if (ui.shiftHandoverOnly && inc.status !== 'Pendiente' && inc.status !== 'En atención') return false;
+        if (ui.filterStatus !== 'Todas' && inc.status !== ui.filterStatus) return false;
+        if (ui.filterPriority !== 'Todas' && inc.priority !== ui.filterPriority) return false;
+        if (ui.filterOrigin !== 'Todos') {
+          if (ui.filterOrigin === 'QR' && !inc.origin.startsWith('QR')) return false;
+          if (ui.filterOrigin === 'Manual' && inc.origin.startsWith('QR')) return false;
+        }
+        if (ui.searchQuery.trim()) {
+          const q = ui.searchQuery.toLowerCase();
+          const match = inc.id.toLowerCase().includes(q) ||
+            inc.room.toLowerCase().includes(q) ||
+            inc.guestName.toLowerCase().includes(q) ||
+            inc.category.toLowerCase().includes(q) ||
+            inc.description.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      return `
+        <div class="space-y-6 animate-fade-in">
+          <!-- Header -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-serif text-3xl font-bold text-charcoal">Gestión de Incidencias</h1>
+              <p class="text-sm text-slatewarm">Registro centralizado de solicitudes por QR, teléfono y atención presencial.</p>
+            </div>
+            <button onclick="openManualIncidentModal()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 transition shrink-0"
+              style="background-color: var(--hotel-primary)">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Registrar incidencia manual</span>
+            </button>
+          </div>
+
+          <!-- Urgent Alert Banner -->
+          ${urgentPending.length > 0 ? `
+            <div class="p-4 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                  <i data-lucide="siren" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-bold text-red-900">
+                    ${urgentPending.length === 1 ? '1 incidencia URGENTE sin atender' : `${urgentPending.length} incidencias URGENTES sin atender`}
+                  </div>
+                  <div class="text-xs text-red-700">
+                    Habitación ${urgentPending[0].room} (${urgentPending[0].id}): ${escapeHtml(urgentPending[0].description)}
+                  </div>
+                </div>
+              </div>
+              <button onclick="openIncidentDetail('${urgentPending[0].id}')"
+                class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition shrink-0">
+                Atender ahora
+              </button>
+            </div>
+          ` : ''}
+
+          <!-- KPI Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            ${[
+              { label: 'Pendientes', val: kpis.pendientes, accent: 'text-amber-700' },
+              { label: 'En atención', val: kpis.enAtencion, accent: 'text-blue-700' },
+              { label: 'Urgentes activas', val: kpis.urgentes, accent: kpis.urgentes > 0 ? 'text-red-600' : 'text-charcoal' },
+              { label: 'Resueltas', val: kpis.resueltas, accent: 'text-emerald-700' },
+              { label: 'Total registradas', val: kpis.total, accent: 'text-charcoal' }
+            ].map(k => `
+              <div class="bg-white border border-stonewarm rounded-2xl p-4 shadow-sm">
+                <div class="text-xs font-medium text-slatewarm mb-1">${k.label}</div>
+                <div class="text-2xl font-bold ${k.accent}">${k.val}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Toolbar & Filters -->
+          <div class="bg-white border border-stonewarm rounded-2xl p-3.5 shadow-sm flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+            <div class="relative flex-1 max-w-md">
+              <i data-lucide="search" class="w-4 h-4 text-slatewarm absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" value="${escapeHtml(ui.searchQuery)}" oninput="ui.searchQuery = this.value; render();"
+                placeholder="Buscar por código, habitación, huésped..."
+                class="w-full pl-9 pr-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm focus:outline-none focus:bg-white focus:border-charcoal" />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="ui.filterStatus = this.value; render();" class="text-xs font-medium bg-ivory border border-stonewarm rounded-xl px-3 py-2 text-charcoal">
+                <option value="Todas" ${ui.filterStatus === 'Todas' ? 'selected' : ''}>Estado: Todos</option>
+                ${STATUSES.map(s => `<option value="${s}" ${ui.filterStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+
+              <select onchange="ui.filterPriority = this.value; render();" class="text-xs font-medium bg-ivory border border-stonewarm rounded-xl px-3 py-2 text-charcoal">
+                <option value="Todas" ${ui.filterPriority === 'Todas' ? 'selected' : ''}>Prioridad: Todas</option>
+                ${PRIORITIES.map(p => `<option value="${p}" ${ui.filterPriority === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+
+              <select onchange="ui.filterOrigin = this.value; render();" class="text-xs font-medium bg-ivory border border-stonewarm rounded-xl px-3 py-2 text-charcoal">
+                <option value="Todos" ${ui.filterOrigin === 'Todos' ? 'selected' : ''}>Origen: Todos</option>
+                <option value="QR" ${ui.filterOrigin === 'QR' ? 'selected' : ''}>Solo QR</option>
+                <option value="Manual" ${ui.filterOrigin === 'Manual' ? 'selected' : ''}>Teléfono / Presencial</option>
+              </select>
+
+              <button onclick="ui.shiftHandoverOnly = !ui.shiftHandoverOnly; render();"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                  ui.shiftHandoverOnly
+                    ? 'bg-charcoal text-white border-charcoal'
+                    : 'bg-ivory text-charcoal border-stonewarm hover:bg-stone-100'
+                }">
+                <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+                <span>Cambio de turno (Abiertas)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Incidents Table -->
+          <div class="bg-white border border-stonewarm rounded-2xl shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-ivory border-b border-stonewarm text-[11px] font-semibold uppercase tracking-wider text-slatewarm">
+                    <th class="py-3 px-4">Código</th>
+                    <th class="py-3 px-4">Hab.</th>
+                    <th class="py-3 px-4">Incidencia y Huésped</th>
+                    <th class="py-3 px-4">Origen</th>
+                    <th class="py-3 px-4">Prioridad</th>
+                    <th class="py-3 px-4">Estado</th>
+                    <th class="py-3 px-4">Responsable</th>
+                    <th class="py-3 px-4 text-right">Registro</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-stonewarm text-sm">
+                  ${filtered.length === 0 ? `
+                    <tr>
+                      <td colspan="8" class="py-12 text-center text-slatewarm text-sm">
+                        No se encontraron incidencias con los filtros actuales.
+                      </td>
+                    </tr>
+                  ` : filtered.map(inc => `
+                    <tr onclick="openIncidentDetail('${inc.id}')"
+                      class="hover:bg-ivory/80 cursor-pointer transition group">
+                      <td class="py-3.5 px-4 font-mono text-xs font-bold hotel-text-primary whitespace-nowrap">${inc.id}</td>
+                      <td class="py-3.5 px-4 font-semibold text-charcoal whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-ivory border border-stonewarm">${inc.room}</span>
+                      </td>
+                      <td class="py-3.5 px-4 max-w-xs">
+                        <div class="font-semibold text-charcoal text-xs sm:text-sm">${escapeHtml(inc.category)}</div>
+                        <div class="text-xs text-slatewarm truncate">${escapeHtml(inc.description)}</div>
+                        <div class="text-[11px] text-slatewarm mt-0.5">${escapeHtml(inc.guestName)}</div>
+                      </td>
+                      <td class="py-3.5 px-4 whitespace-nowrap">${originBadge(inc.origin)}</td>
+                      <td class="py-3.5 px-4 whitespace-nowrap">${priorityBadge(inc.priority)}</td>
+                      <td class="py-3.5 px-4 whitespace-nowrap">${statusBadge(inc.status)}</td>
+                      <td class="py-3.5 px-4 text-xs text-charcoal whitespace-nowrap">${escapeHtml(inc.assignee)}</td>
+                      <td class="py-3.5 px-4 text-xs text-slatewarm text-right whitespace-nowrap">${formatDateTime(inc.createdAt)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 2: HABITACIONES Y CÓDIGOS QR
+    // -------------------------------------------------------------------------
+    function renderRoomsTab() {
+      return `
+        <div class="space-y-6 animate-fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-serif text-3xl font-bold text-charcoal">Habitaciones y Códigos QR</h1>
+              <p class="text-sm text-slatewarm">Dos códigos QR físicos por habitación (Español e Inglés) con tokens únicos no predecibles.</p>
+            </div>
+            <button onclick="openAddRoomModal()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 transition shrink-0"
+              style="background-color: var(--hotel-primary)">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Agregar habitación</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            ${state.rooms.map(r => `
+              <div class="bg-white border border-stonewarm rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-stonewarm">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-ivory border border-stonewarm flex items-center justify-center font-serif font-bold text-xl text-charcoal">
+                      ${r.number}
+                    </div>
+                    <div>
+                      <div class="font-semibold text-charcoal">Habitación ${r.number}</div>
+                      <div class="text-xs text-slatewarm">${escapeHtml(r.floor)} · 2 códigos QR vinculados</div>
+                    </div>
+                  </div>
+                  <button onclick="openQrCardModal('${r.number}')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory border border-stonewarm text-charcoal hover:bg-stone-100 transition">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span>Vista tarjeta</span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  ${['es', 'en'].map(lang => {
+                    const qr = lang === 'es' ? r.qrEs : r.qrEn;
+                    const label = lang === 'es' ? 'QR Español' : 'QR Inglés';
+                    const url = `bzap.app/r/${qr.token}`;
+                    return `
+                      <div class="p-3.5 rounded-xl bg-ivory border border-stonewarm flex flex-col justify-between gap-3 ${!qr.active ? 'opacity-65' : ''}">
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-bold text-charcoal">${label}</span>
+                          <button onclick="toggleQrActive('${r.id}', '${lang}')"
+                            class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                              qr.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-200 text-stone-600 border-stone-300'
+                            }">
+                            ${qr.active ? 'Activo' : 'Desactivado'}
+                          </button>
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                          <div class="shrink-0">${generateQrSvg(url, 72)}</div>
+                          <div class="min-w-0">
+                            <div class="text-[10px] uppercase tracking-wider text-slatewarm font-semibold">URL Segura</div>
+                            <div class="text-xs font-mono text-charcoal break-all">${url}</div>
+                          </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                          <button onclick="simulateQrScan('${r.number}', '${lang}')"
+                            class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-white transition hover:opacity-95"
+                            style="background-color: var(--hotel-primary)">
+                            Simular escaneo
+                          </button>
+                          <button onclick="regenerateQrToken('${r.id}', '${lang}')" title="Regenerar token"
+                            class="p-1.5 rounded-lg bg-white border border-stonewarm text-slatewarm hover:text-charcoal transition">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleQrActive(roomId, lang) {
+      const r = state.rooms.find(x => x.id === roomId);
+      if (!r) return;
+      const qr = lang === 'es' ? r.qrEs : r.qrEn;
+      qr.active = !qr.active;
+      saveState();
+      showToast(`QR ${lang.toUpperCase()} de Hab. ${r.number} ${qr.active ? 'activado' : 'desactivado'}.`);
+      render();
+    }
+
+    function regenerateQrToken(roomId, lang) {
+      const r = state.rooms.find(x => x.id === roomId);
+      if (!r) return;
+      const qr = lang === 'es' ? r.qrEs : r.qrEn;
+      qr.token = generateToken(10);
+      saveState();
+      showToast(`Nuevo token generado para Hab. ${r.number} (${lang.toUpperCase()}).`);
+      render();
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 3: NOTIFICACIONES POR CORREO
+    // -------------------------------------------------------------------------
+    function renderEmailsTab() {
+      const selectedEmail = state.emailLogs.find(e => e.id === ui.selectedEmailId) || state.emailLogs[0];
+
+      return `
+        <div class="space-y-6 animate-fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-serif text-3xl font-bold text-charcoal">Notificaciones por Correo</h1>
+              <p class="text-sm text-slatewarm">El correo es una notificación; la base de datos es el registro oficial.</p>
+            </div>
+
+            <!-- Simulate SMTP Failure Toggle -->
+            <button onclick="toggleSimulateEmailFail()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition shrink-0 ${
+                state.simulateEmailFail
+                  ? 'bg-red-50 text-red-700 border-red-200'
+                  : 'bg-white text-charcoal border-stonewarm hover:bg-ivory'
+              }">
+              <i data-lucide="wifi-off" class="w-4 h-4"></i>
+              <span>Simular fallo de entrega: ${state.simulateEmailFail ? 'ACTIVADO' : 'Desactivado'}</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Logs List -->
+            <div class="lg:col-span-7 bg-white border border-stonewarm rounded-2xl shadow-sm overflow-hidden">
+              <div class="px-4 py-3 bg-ivory border-b border-stonewarm text-xs font-semibold uppercase tracking-wider text-slatewarm">
+                Historial de envíos (${state.emailLogs.length})
+              </div>
+              <div class="divide-y divide-stonewarm max-h-[540px] overflow-y-auto">
+                ${state.emailLogs.map(log => {
+                  const active = selectedEmail && selectedEmail.id === log.id;
+                  return `
+                    <div onclick="ui.selectedEmailId = '${log.id}'; render();"
+                      class="p-4 cursor-pointer transition flex items-start justify-between gap-3 ${active ? 'bg-ivory' : 'hover:bg-ivory/50'}">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 mb-1">
+                          <span class="font-mono text-xs font-bold hotel-text-primary">${log.incidentId}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            log.status === 'Enviado'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-red-50 text-red-700 border-red-200'
+                          }">${log.status}</span>
+                          <span class="text-[11px] text-slatewarm">${formatDateTime(log.sentAt)}</span>
+                        </div>
+                        <div class="text-sm font-semibold text-charcoal truncate">${escapeHtml(log.subject)}</div>
+                        <div class="text-xs text-slatewarm truncate">Para: ${escapeHtml(log.to)}</div>
+                      </div>
+                      ${log.status === 'Fallido' ? `
+                        <button onclick="event.stopPropagation(); retryEmailLog('${log.id}')"
+                          class="px-3 py-1.5 rounded-lg bg-charcoal text-white text-xs font-semibold hover:opacity-90 shrink-0">
+                          Reintentar
+                        </button>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Email Preview Pane -->
+            <div class="lg:col-span-5 bg-white border border-stonewarm rounded-2xl shadow-sm p-5 flex flex-col">
+              ${selectedEmail ? `
+                <div class="text-xs font-semibold uppercase tracking-wider text-slatewarm mb-3">Vista previa del correo</div>
+                <div class="p-4 rounded-xl bg-ivory border border-stonewarm space-y-3 text-sm flex-1">
+                  <div class="pb-3 border-b border-stonewarm space-y-1">
+                    <div class="text-xs text-slatewarm">Asunto:</div>
+                    <div class="font-bold text-charcoal">${escapeHtml(selectedEmail.subject)}</div>
+                    <div class="text-xs text-slatewarm">Destinatario: <span class="text-charcoal font-medium">${escapeHtml(selectedEmail.to)}</span></div>
+                  </div>
+                  <div class="space-y-1.5 text-xs text-charcoal leading-relaxed">
+                    <p><strong>Hotel:</strong> ${escapeHtml(state.hotel.name)}</p>
+                    <p><strong>Habitación:</strong> ${selectedEmail.room}</p>
+                    <p><strong>Tipo:</strong> ${escapeHtml(selectedEmail.category)}</p>
+                    <p><strong>Prioridad:</strong> ${selectedEmail.priority}</p>
+                    <p><strong>Huésped:</strong> ${escapeHtml(selectedEmail.guestName)}</p>
+                    <p><strong>Descripción:</strong> ${escapeHtml(selectedEmail.description)}</p>
+                    <p><strong>Código:</strong> <span class="font-mono font-bold">${selectedEmail.incidentId}</span></p>
+                  </div>
+                  <div class="pt-3 border-t border-stonewarm text-[11px] text-slatewarm italic">
+                    Este mensaje es una notificación automática. La incidencia permanece registrada oficialmente en la base de datos de Bzap.
+                  </div>
+                </div>
+              ` : '<div class="text-sm text-slatewarm">Seleccione un registro para ver la vista previa.</div>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleSimulateEmailFail() {
+      state.simulateEmailFail = !state.simulateEmailFail;
+      saveState();
+      showToast(
+        state.simulateEmailFail
+          ? 'Modo fallo SMTP activado: las nuevas incidencias se guardarán en BD pero el correo fallará.'
+          : 'Modo fallo SMTP desactivado.',
+        state.simulateEmailFail ? 'warning' : 'success'
+      );
+      render();
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 4: CONFIGURACIÓN Y PILOTO
+    // -------------------------------------------------------------------------
+    function renderSettingsTab() {
+      const total = state.incidents.length || 1;
+      const qrCount = state.incidents.filter(i => i.origin.startsWith('QR')).length;
+      const manualCount = state.incidents.length - qrCount;
+      const qrPct = Math.round((qrCount / total) * 100);
+      const sentOk = state.emailLogs.filter(e => e.status === 'Enviado').length;
+      const emailRel = state.emailLogs.length ? Math.round((sentOk / state.emailLogs.length) * 100) : 100;
+
+      // By Room breakdown
+      const byRoom = {};
+      state.incidents.forEach(i => { byRoom[i.room] = (byRoom[i.room] || 0) + 1; });
+      const roomEntries = Object.entries(byRoom).sort((a, b) => b[1] - a[1]);
+
+      return `
+        <div class="space-y-6 animate-fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-serif text-3xl font-bold text-charcoal">Configuración y Métricas del Piloto</h1>
+              <p class="text-sm text-slatewarm">Personalización visual white-label del hotel y seguimiento de adopción (30 días).</p>
+            </div>
+            <button onclick="restoreDemoData()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-stonewarm text-charcoal hover:bg-ivory transition shrink-0">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Restaurar datos demo</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- White-Label Form -->
+            <form onsubmit="saveHotelSettings(event)" class="lg:col-span-7 bg-white border border-stonewarm rounded-2xl p-6 shadow-sm space-y-4">
+              <div class="font-serif text-xl font-bold text-charcoal pb-2 border-b border-stonewarm">Identidad Visual del Hotel</div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Nombre del Hotel</label>
+                  <input id="cfg-name" type="text" value="${escapeHtml(state.hotel.name)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-stonewarm text-sm focus:outline-none focus:bg-white focus:border-charcoal" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Color Principal</label>
+                  <div class="flex items-center gap-2">
+                    <input id="cfg-primary" type="color" value="${state.hotel.primaryColor}" class="w-10 h-10 rounded-lg border border-stonewarm cursor-pointer" />
+                    <span class="text-xs font-mono text-slatewarm">${state.hotel.primaryColor}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Color Secundario</label>
+                  <div class="flex items-center gap-2">
+                    <input id="cfg-secondary" type="color" value="${state.hotel.secondaryColor}" class="w-10 h-10 rounded-lg border border-stonewarm cursor-pointer" />
+                    <span class="text-xs font-mono text-slatewarm">${state.hotel.secondaryColor}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Correo de notificaciones</label>
+                  <input id="cfg-email" type="email" value="${escapeHtml(state.hotel.notificationEmail)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-stonewarm text-sm" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Teléfono / Anexo Recepción</label>
+                  <input id="cfg-phone" type="text" value="${escapeHtml(state.hotel.phoneExt)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-stonewarm text-sm" />
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Mensaje de bienvenida (Español)</label>
+                  <textarea id="cfg-welcome-es" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-ivory border border-stonewarm text-sm resize-none">${escapeHtml(state.hotel.welcomeEs)}</textarea>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-charcoal mb-1.5">Mensaje de bienvenida (Inglés)</label>
+                  <textarea id="cfg-welcome-en" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-ivory border border-stonewarm text-sm resize-none">${escapeHtml(state.hotel.welcomeEn)}</textarea>
+                </div>
+              </div>
+
+              <div class="pt-2">
+                <button type="submit"
+                  class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:opacity-95 transition"
+                  style="background-color: var(--hotel-primary)">
+                  Guardar cambios en vivo
+                </button>
+              </div>
+            </form>
+
+            <!-- Pilot Metrics -->
+            <div class="lg:col-span-5 space-y-5">
+              <div class="bg-white border border-stonewarm rounded-2xl p-5 shadow-sm space-y-4">
+                <div class="font-serif text-xl font-bold text-charcoal">Indicadores del Piloto (30 días)</div>
+
+                <!-- QR vs Manual Bar -->
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1.5">
+                    <span>Adopción QR (${qrCount})</span>
+                    <span>Teléfono / Manual (${manualCount})</span>
+                  </div>
+                  <div class="w-full h-3 rounded-full bg-stone-200 overflow-hidden flex">
+                    <div class="h-full transition-all" style="width: ${qrPct}%; background-color: var(--hotel-primary)"></div>
+                    <div class="h-full transition-all" style="width: ${100 - qrPct}%; background-color: var(--hotel-secondary)"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                  <div class="p-3 rounded-xl bg-ivory border border-stonewarm">
+                    <div class="text-[11px] text-slatewarm">Fiabilidad de correos</div>
+                    <div class="text-xl font-bold text-emerald-700">${emailRel}%</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-ivory border border-stonewarm">
+                    <div class="text-[11px] text-slatewarm">Habitaciones piloto</div>
+                    <div class="text-xl font-bold text-charcoal">${state.rooms.length} <span class="text-xs font-normal text-slatewarm">(${state.rooms.length * 2} QRs)</span></div>
+                  </div>
+                </div>
+
+                <!-- Recurring Rooms -->
+                <div class="pt-2 border-t border-stonewarm">
+                  <div class="text-xs font-semibold text-charcoal mb-2.5">Incidencias por habitación</div>
+                  <div class="space-y-2">
+                    ${roomEntries.map(([room, count]) => `
+                      <div class="flex items-center gap-3 text-xs">
+                        <span class="w-16 font-semibold text-charcoal">Hab. ${room}</span>
+                        <div class="flex-1 h-2 rounded-full bg-ivory overflow-hidden">
+                          <div class="h-full rounded-full" style="width: ${Math.min(100, (count / total) * 100)}%; background-color: var(--hotel-primary)"></div>
+                        </div>
+                        <span class="w-6 text-right font-mono font-semibold text-slatewarm">${count}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveHotelSettings(e) {
+      e.preventDefault();
+      state.hotel.name = document.getElementById('cfg-name').value.trim() || 'Hotel del Centro';
+      state.hotel.primaryColor = document.getElementById('cfg-primary').value;
+      state.hotel.secondaryColor = document.getElementById('cfg-secondary').value;
+      state.hotel.notificationEmail = document.getElementById('cfg-email').value.trim();
+      state.hotel.phoneExt = document.getElementById('cfg-phone').value.trim();
+      state.hotel.welcomeEs = document.getElementById('cfg-welcome-es').value.trim();
+      state.hotel.welcomeEn = document.getElementById('cfg-welcome-en').value.trim();
+      saveState();
+      applyHotelTheme();
+      showToast('Identidad visual del hotel actualizada en tiempo real.');
+      render();
+    }
+
+    function restoreDemoData() {
+      state = getDefaultState();
+      saveState();
+      applyHotelTheme();
+      ui.selectedIncidentId = null;
+      showToast('Datos de demostración restaurados.');
+      render();
+    }
+
+    // =========================================================================
+    // 8. MODALS & SLIDE-OVER (Ficha de Incidencia, Manual Entry, Add Room, QR Card)
+    // =========================================================================
+    function openIncidentDetail(id) {
+      ui.selectedIncidentId = id;
+      renderModals();
+    }
+
+    function closeModals() {
+      ui.selectedIncidentId = null;
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    function renderIncidentSlideOver(id) {
+      const inc = state.incidents.find(i => i.id === id);
+      if (!inc) return '';
+
+      return `
+        <div class="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]" onclick="closeModals()">
+          <div onclick="event.stopPropagation()" class="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col animate-slide-in">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-stonewarm flex items-center justify-between bg-ivory">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold text-base hotel-text-primary">${inc.id}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white border border-stonewarm text-xs font-semibold text-charcoal">Hab. ${inc.room}</span>
+                  ${originBadge(inc.origin)}
+                </div>
+                <div class="text-xs text-slatewarm mt-1">Creada el ${formatDateTime(inc.createdAt)} · Idioma: ${inc.language}</div>
+              </div>
+              <button onclick="closeModals()" class="p-2 rounded-xl hover:bg-stone-200/60 text-slatewarm">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-6">
+              <!-- Guest & Issue Card -->
+              <div class="p-4 rounded-2xl bg-ivory border border-stonewarm space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-xs text-slatewarm">Categoría</div>
+                    <div class="font-semibold text-charcoal">${escapeHtml(inc.category)}</div>
+                  </div>
+                  ${priorityBadge(inc.priority)}
+                </div>
+                <div class="text-sm text-charcoal bg-white p-3.5 rounded-xl border border-stonewarm leading-relaxed">
+                  ${escapeHtml(inc.description)}
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-1 text-xs">
+                  <div>
+                    <span class="text-slatewarm block">Huésped</span>
+                    <span class="font-semibold text-charcoal">${escapeHtml(inc.guestName)}</span>
+                  </div>
+                  <div>
+                    <span class="text-slatewarm block">Contacto</span>
+                    <span class="font-semibold text-charcoal">${escapeHtml(inc.guestContact)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Operational Controls -->
+              <div class="space-y-3">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slatewarm">Acciones operativas</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slatewarm mb-1">Estado</label>
+                    <select onchange="updateIncidentField('${inc.id}', 'status', this.value)"
+                      class="w-full px-2.5 py-2 rounded-xl bg-ivory border border-stonewarm text-xs font-semibold text-charcoal">
+                      ${STATUSES.map(s => `<option value="${s}" ${inc.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slatewarm mb-1">Prioridad</label>
+                    <select onchange="updateIncidentField('${inc.id}', 'priority', this.value)"
+                      class="w-full px-2.5 py-2 rounded-xl bg-ivory border border-stonewarm text-xs font-semibold text-charcoal">
+                      ${PRIORITIES.map(p => `<option value="${p}" ${inc.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slatewarm mb-1">Responsable</label>
+                    <select onchange="updateIncidentField('${inc.id}', 'assignee', this.value)"
+                      class="w-full px-2.5 py-2 rounded-xl bg-ivory border border-stonewarm text-xs font-semibold text-charcoal">
+                      ${ASSIGNEES.map(a => `<option value="${a}" ${inc.assignee === a ? 'selected' : ''}>${a}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+
+                ${inc.status !== 'Resuelta' ? `
+                  <button onclick="updateIncidentField('${inc.id}', 'status', 'Resuelta')"
+                    class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-white shadow-sm hover:opacity-95 transition flex items-center justify-center gap-2"
+                    style="background-color: var(--hotel-primary)">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Marcar incidencia como Resuelta</span>
+                  </button>
+                ` : ''}
+              </div>
+
+              <!-- Internal Observation Form -->
+              <form onsubmit="event.preventDefault(); const inp = this.querySelector('input'); addIncidentObservation('${inc.id}', inp.value); inp.value = '';" class="flex gap-2">
+                <input type="text" placeholder="Agregar observación interna para el turno..."
+                  class="flex-1 px-3.5 py-2 rounded-xl bg-ivory border border-stonewarm text-xs focus:outline-none focus:bg-white focus:border-charcoal" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-charcoal text-white text-xs font-semibold hover:opacity-90">
+                  Guardar
+                </button>
+              </form>
+
+              <!-- Audit History Timeline -->
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-slatewarm mb-3">Historial de modificaciones</div>
+                <div class="space-y-3 border-l-2 border-stonewarm pl-4 ml-1.5">
+                  ${inc.history.map(h => `
+                    <div class="relative">
+                      <span class="w-2.5 h-2.5 rounded-full bg-white border-2 absolute -left-[21px] top-1" style="border-color: var(--hotel-primary)"></span>
+                      <div class="text-[11px] text-slatewarm font-medium">${formatDateTime(h.at)} · <span class="text-charcoal font-semibold">${escapeHtml(h.actor)}</span></div>
+                      <div class="text-xs text-charcoal mt-0.5 leading-relaxed">${escapeHtml(h.action)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openManualIncidentModal() {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[1px]" onclick="closeModals()">
+          <div onclick="event.stopPropagation()" class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-stonewarm overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 bg-ivory border-b border-stonewarm flex items-center justify-between">
+              <div>
+                <h2 class="font-serif text-2xl font-bold text-charcoal">Registrar incidencia manual</h2>
+                <p class="text-xs text-slatewarm">Vía 2: Llamada a recepción, queja presencial o ronda interna.</p>
+              </div>
+              <button onclick="closeModals()" class="p-1.5 rounded-lg hover:bg-stone-200/60 text-slatewarm"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <form onsubmit="submitManualIncident(event)" class="p-6 space-y-4">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1">Habitación</label>
+                  <select id="man-room" class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm">
+                    ${state.rooms.map(r => `<option value="${r.number}">Habitación ${r.number}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1">Origen</label>
+                  <select id="man-origin" class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm">
+                    <option value="Llamada telefónica">Llamada telefónica</option>
+                    <option value="Presencial en recepción">Presencial en recepción</option>
+                    <option value="Ronda interna">Ronda interna</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1">Huésped / Reportante</label>
+                  <input id="man-name" type="text" required placeholder="Nombre del huésped"
+                    class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1">Contacto / Anexo</label>
+                  <input id="man-contact" type="text" required placeholder="Ej. Ext. 204 o teléfono"
+                    class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1">Categoría</label>
+                  <select id="man-cat" class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm">
+                    ${CATEGORIES.map(c => `<option value="${c.id}">${c.es}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-charcoal mb-1">Prioridad</label>
+                  <select id="man-prio" class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm">
+                    ${PRIORITIES.map(p => `<option value="${p}" ${p === 'Media' ? 'selected' : ''}>${p}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1">Descripción</label>
+                <textarea id="man-desc" rows="3" required placeholder="Detalle del problema comunicado..."
+                  class="w-full px-3 py-2 rounded-xl bg-ivory border border-stonewarm text-sm resize-none"></textarea>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModals()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-ivory border border-stonewarm text-charcoal">Cancelar</button>
+                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold text-white" style="background-color: var(--hotel-primary)">Guardar en Bzap</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      lucide.createIcons({ nodes: [root] });
+    }
+
+    function submitManualIncident(e) {
+      e.preventDefault();
+      const { incident } = createIncident({
+        room: document.getElementById('man-room').value,
+        origin: document.getElementById('man-origin').value,
+        guestName: document.getElementById('man-name').value.trim(),
+        guestContact: document.getElementById('man-contact').value.trim(),
+        category: document.getElementById('man-cat').value,
+        priority: document.getElementById('man-prio').value,
+        description: document.getElementById('man-desc').value.trim(),
+        language: 'Español',
+        actor: ui.activeRole
+      });
+      closeModals();
+      showToast(`Incidencia ${incident.id} registrada manualmente.`);
+      render();
+    }
+
+    function openAddRoomModal() {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[1px]" onclick="closeModals()">
+          <div onclick="event.stopPropagation()" class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-stonewarm overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 bg-ivory border-b border-stonewarm flex items-center justify-between">
+              <h2 class="font-serif text-xl font-bold text-charcoal">Nueva habitación</h2>
+              <button onclick="closeModals()" class="p-1 rounded-lg hover:bg-stone-200/60 text-slatewarm"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form onsubmit="submitAddRoom(event)" class="p-5 space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1">Número de habitación</label>
+                <input id="new-room-num" type="text" required placeholder="Ej. 401"
+                  class="w-full px-3.5 py-2 rounded-xl bg-ivory border border-stonewarm text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1">Piso / Zona</label>
+                <input id="new-room-floor" type="text" required placeholder="Ej. Piso 4"
+                  class="w-full px-3.5 py-2 rounded-xl bg-ivory border border-stonewarm text-sm" />
+              </div>
+              <p class="text-[11px] text-slatewarm">Se generarán automáticamente 2 códigos QR con tokens aleatorios (Español e Inglés).</p>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModals()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-ivory border border-stonewarm">Cancelar</button>
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white" style="background-color: var(--hotel-primary)">Crear habitación</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      lucide.createIcons({ nodes: [root] });
+    }
+
+    function submitAddRoom(e) {
+      e.preventDefault();
+      const num = document.getElementById('new-room-num').value.trim();
+      const floor = document.getElementById('new-room-floor').value.trim();
+      if (!num) return;
+      state.rooms.push({
+        id: 'r' + Date.now(),
+        number: num,
+        floor: floor || 'Piso 1',
+        qrEs: { token: generateToken(10), active: true },
+        qrEn: { token: generateToken(10), active: true }
+      });
+      saveState();
+      closeModals();
+      showToast(`Habitación ${num} agregada con sus 2 códigos QR.`);
+      render();
+    }
+
+    function openQrCardModal(roomNumber) {
+      const r = state.rooms.find(x => x.number === roomNumber);
+      if (!r) return;
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px]" onclick="closeModals()">
+          <div onclick="event.stopPropagation()" class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stonewarm overflow-hidden animate-fade-in">
+            <div id="qr-print-area" class="p-8 text-center bg-white">
+              <div class="text-xs uppercase tracking-[0.2em] font-semibold mb-1" style="color: var(--hotel-secondary)">${escapeHtml(state.hotel.name)}</div>
+              <h3 class="font-serif text-3xl font-bold text-charcoal mb-1">Habitación ${r.number}</h3>
+              <p class="text-xs text-slatewarm mb-6">¿Necesita asistencia? Escanee el código en su idioma.<br/>Need assistance? Scan the code in your language.</p>
+
+              <div class="grid grid-cols-2 gap-5 mb-6">
+                <div class="p-3 rounded-2xl bg-ivory border border-stonewarm flex flex-col items-center">
+                  <div class="text-xs font-bold text-charcoal mb-2">ESPAÑOL</div>
+                  ${generateQrSvg('bzap.app/r/' + r.qrEs.token, 116)}
+                </div>
+                <div class="p-3 rounded-2xl bg-ivory border border-stonewarm flex flex-col items-center">
+                  <div class="text-xs font-bold text-charcoal mb-2">ENGLISH</div>
+                  ${generateQrSvg('bzap.app/r/' + r.qrEn.token, 116)}
+                </div>
+              </div>
+
+              <div class="text-[11px] text-slatewarm">Recepción: ${escapeHtml(state.hotel.phoneExt)} · Powered by Bzap</div>
+            </div>
+
+            <div class="px-6 py-3.5 bg-ivory border-t border-stonewarm flex justify-between items-center">
+              <button onclick="closeModals()" class="text-xs font-semibold text-slatewarm hover:text-charcoal">Cerrar</button>
+              <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white" style="background-color: var(--hotel-primary)">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                <span>Imprimir tarjeta</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons({ nodes: [root] });
+    }
+
+    // =========================================================================
+    // 9. MASTER RENDER
+    // =========================================================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderModals() {
+      const root = document.getElementById('modal-root');
+      if (ui.selectedIncidentId) {
+        root.innerHTML = renderIncidentSlideOver(ui.selectedIncidentId);
+        lucide.createIcons({ nodes: [root] });
+      } else {
+        root.innerHTML = '';
+      }
+    }
+
+    function render() {
+      applyHotelTheme();
+
+      // Update Top Bar Switcher
+      const btnGuest = document.getElementById('btn-mode-guest');
+      const btnPanel = document.getElementById('btn-mode-panel');
+      const roleWrap = document.getElementById('role-selector-wrap');
+      const pendingBadge = document.getElementById('top-pending-badge');
+
+      const pendingCount = state.incidents.filter(i => i.status === 'Pendiente').length;
+      pendingBadge.textContent = pendingCount;
+      pendingBadge.classList.toggle('hidden', pendingCount === 0);
+
+      if (ui.mode === 'guest') {
+        btnGuest.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-charcoal shadow-sm transition-all';
+        btnPanel.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition-all';
+        roleWrap.classList.add('hidden');
+      } else {
+        btnPanel.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-charcoal shadow-sm transition-all';
+        btnGuest.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition-all';
+        roleWrap.classList.remove('hidden');
+      }
+
+      const appRoot = document.getElementById('app-root');
+      appRoot.innerHTML = ui.mode === 'guest' ? renderGuestView() : renderPanelView();
+      lucide.createIcons({ nodes: [appRoot] });
+      renderModals();
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
